@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>僑資三甲B 班級打掃輪值查詢與衛生股長互惠對調系統</title>
+  <!-- 載入 Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts: Noto Sans TC & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- 載入 Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== 頂部導覽列 ==================== -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-md shrink-0">
+          <i data-lucide="repeat" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold text-slate-800 tracking-tight">僑資三甲B 打掃輪值查詢與調度系統</h1>
+            <span id="adminBadge" class="hidden px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+              衛生股長編輯中
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5">
+            排班期間：2026/12/1 ~ 2027/2/26（共 57 上課日）‧ <span class="text-slate-600 font-medium">排除免排幹部：18號 張發金(實習)、37號 鄭金英(學藝)</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- 右上角管理開關 -->
+      <div class="flex items-center gap-2">
+        <button id="toggleAdminBtn" onclick="handleAdminToggle()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium transition-all shadow-sm border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 active:scale-95">
+          <i data-lucide="shield-check" class="w-4 h-4 text-blue-600"></i>
+          <span id="adminBtnText">衛生股長管理模式</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 衛生股長管理工具列 (解鎖後顯示) -->
+    <div id="adminToolbar" class="hidden bg-amber-50 border-t border-amber-200 px-4 sm:px-6 lg:px-8 py-2.5">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-sm">
+        <div class="flex items-center gap-2 text-amber-900 font-medium">
+          <i data-lucide="arrow-left-right" class="w-4 h-4 text-amber-600 shrink-0"></i>
+          <span>已開啟互惠對調模式：點擊工作卡片的「未到校 ➔ 安排未來互惠對調」，即可雙向自動交換班表。</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openChangePasswordModal()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-medium transition">
+            <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+            變更密碼
+          </button>
+          <button onclick="exportToCSV()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium shadow-sm transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            匯出最新班表 CSV
+          </button>
+          <button onclick="openResetModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-medium transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            重置回初始班表
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 主要內容區 ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 三大導覽分頁標籤 -->
+    <nav class="flex overflow-x-auto gap-1.5 bg-slate-200/75 p-1.5 rounded-2xl w-full sm:w-fit">
+      <button onclick="switchTab('today')" id="tab-today" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all bg-white text-blue-600 shadow-sm whitespace-nowrap">
+        <i data-lucide="calendar-check" class="w-4 h-4"></i>
+        今日值日生看板
+      </button>
+      <button onclick="switchTab('personal')" id="tab-personal" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-600 hover:text-slate-900 whitespace-nowrap">
+        <i data-lucide="user-search" class="w-4 h-4"></i>
+        個人班表查詢
+      </button>
+      <button onclick="switchTab('schedule')" id="tab-schedule" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-600 hover:text-slate-900 whitespace-nowrap">
+        <i data-lucide="table-2" class="w-4 h-4"></i>
+        全學期總覽與調度紀錄
+        <span id="logCountBadge" class="px-1.5 py-0.5 text-xs rounded-full bg-slate-300 text-slate-700 font-bold">0</span>
+      </button>
+    </nav>
+
+    <!-- ==================== 分頁 1：今日值日生看板 ==================== -->
+    <section id="view-today" class="space-y-5">
+      <!-- 日期選擇控制列 -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold">值日日期</span>
+            <h2 id="selectedDateDisplay" class="text-xl sm:text-2xl font-bold text-slate-800">2026/12/1 (星期二)</h2>
+            <span id="todayTag" class="hidden px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-xs font-semibold">今天</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1">每日共 6 項打掃區域，若有人員未到校請由衛生股長啟用管理模式安排互惠對調。</p>
+        </div>
+
+        <div class="flex items-center gap-2 self-start sm:self-center">
+          <button onclick="changeDay(-1)" id="prevDayBtn" class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 disabled:opacity-40 transition" title="前一個上課日">
+            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+          </button>
+          <select id="dateSelect" onchange="selectDateByIndex(this.value)" class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <!-- JS 動態填入 -->
+          </select>
+          <button onclick="changeDay(1)" id="nextDayBtn" class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 disabled:opacity-40 transition" title="下一個上課日">
+            <i data-lucide="chevron-right" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- 當天 6 項工作卡片網格 -->
+      <div id="dailyCardsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- JS 動態生成 -->
+      </div>
+
+      <!-- 當天互惠對調摘要提示 (若有異動才顯示) -->
+      <div id="dailyLogsBox" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4">
+        <div class="flex items-center gap-2 text-amber-900 font-bold text-sm mb-2">
+          <i data-lucide="repeat" class="w-4 h-4 text-amber-600"></i>
+          <span>本日互惠對調異動明細</span>
+        </div>
+        <ul id="dailyLogsList" class="space-y-1.5 text-sm text-amber-900"></ul>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 2：個人班表查詢 ==================== -->
+    <section id="view-personal" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="user-search" class="w-5 h-5 text-blue-600"></i>
+              個人打掃班表與對調紀錄查詢
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">輸入座號/姓名搜尋，或直接點擊下方全班 39 人名單按鈕快速切換</p>
+          </div>
+          <div class="relative w-full sm:w-72">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+            <input type="text" id="studentSearchInput" oninput="filterStudentButtons()" placeholder="搜尋座號或姓名 (如：01、王馬傑)..." class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <!-- 全班 39 人快速按鈕牆 -->
+        <div id="studentQuickGrid" class="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-1.5 pt-1">
+          <!-- JS 動態生成 39 位學生快速按鈕 -->
+        </div>
+      </div>
+
+      <!-- 個人統計與排班明細容器 -->
+      <div id="personalResultContainer">
+        <!-- JS 動態渲染 -->
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 3：全學期總覽與調度紀錄 ==================== -->
+    <section id="view-schedule" class="hidden space-y-6">
+      <!-- 上半部：全學期排班總覽表 -->
+      <div class="space-y-4">
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-800">全學期排班總覽表（57 個上課日）</h2>
+            <p class="text-xs text-slate-500">淡琥珀色標記 <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">⇄ 姓名</span> 代表經過雙向互惠對調；點擊日期列可跳轉該日看板</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-medium">
+              <button onclick="setMonthFilter('all')" id="month-all" class="month-btn px-3 py-1.5 rounded-lg bg-white text-blue-600 shadow-sm">全部 (57天)</button>
+              <button onclick="setMonthFilter('12')" id="month-12" class="month-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">12月 (22天)</button>
+              <button onclick="setMonthFilter('1')" id="month-1" class="month-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">1月 (20天)</button>
+              <button onclick="setMonthFilter('2')" id="month-2" class="month-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">2月 (15天)</button>
+            </div>
+            <button onclick="exportToCSV()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition shadow-sm">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+              匯出最新班表 CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto max-h-[520px]">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead class="sticky top-0 z-20">
+                <tr class="bg-slate-100 border-b border-slate-200 text-slate-700 font-semibold text-xs">
+                  <th class="py-3.5 px-3 whitespace-nowrap sticky left-0 bg-slate-100 z-30">日期</th>
+                  <th class="py-3.5 px-3 whitespace-nowrap">1.一般</th>
+                  <th class="py-3.5 px-3 whitespace-nowrap">2.保特瓶、鐵鋁罐、鋁鉑和塑膠</th>
+                  <th class="py-3.5 px-3 whitespace-nowrap">3.餐盒&廚餘</th>
+                  <th class="py-3.5 px-3 whitespace-nowrap">4.教室內部清潔</th>
+                  <th class="py-3.5 px-3 whitespace-nowrap">5.教室黑板講台</th>
+                  <th class="py-3.5 px-3 whitespace-nowrap">6.戶外公共區域</th>
+                </tr>
+              </thead>
+              <tbody id="fullScheduleTableBody" class="divide-y divide-slate-100">
+                <!-- JS 動態生成 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 下半部：衛生股長雙向對調紀錄表 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+              <i data-lucide="history" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h3 class="text-base sm:text-lg font-bold text-slate-800">衛生股長雙向對調紀錄表</h3>
+              <p class="text-xs text-slate-500">完整記錄每次互惠對調的雙方人員、交換日期與項目（支援單筆撤銷雙向還原）</p>
+            </div>
+          </div>
+          <span id="swapHistoryTotalTag" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">共 0 筆對調紀錄</span>
+        </div>
+
+        <div id="swapHistoryContainer" class="p-4 sm:p-5">
+          <!-- JS 動態生成對調紀錄表 -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 頁尾 -->
+  <footer class="bg-white border-t border-slate-200 py-4 px-4 text-center text-xs text-slate-400 mt-auto">
+    僑資三甲B 班級打掃輪值查詢與衛生股長互惠對調系統 ‧ 資料自動儲存於本機瀏覽器
+  </footer>
+
+  <!-- ==================== 彈窗 1：衛生股長密碼驗證視窗 ==================== -->
+  <div id="adminLoginModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+            <i data-lucide="lock" class="w-5 h-5"></i>
+          </div>
+          <h3 class="text-lg font-bold text-slate-800">衛生股長身分驗證</h3>
+        </div>
+        <button onclick="closeModal('adminLoginModal')" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-sm text-slate-600">
+        請輸入管理密碼以啟用「未來某日互惠對調」編輯功能。
+      </p>
+      <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+        <span class="text-xs text-slate-600 font-mono">預設密碼：<strong id="hintPwdText">1234</strong></span>
+        <button type="button" onclick="quickFillAdminPassword()" class="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline">
+          一鍵填入測試密碼
+        </button>
+      </div>
+      <div>
+        <input type="password" id="adminPasswordInput" onkeydown="if(event.key==='Enter') verifyAdminPassword()" placeholder="請輸入管理密碼..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        <p id="adminLoginError" class="hidden text-xs text-rose-600 mt-1.5 font-medium">密碼錯誤，請重新輸入。</p>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('adminLoginModal')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">取消</button>
+        <button onclick="verifyAdminPassword()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm">解鎖管理模式</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 2：變更管理密碼視窗 ==================== -->
+  <div id="changePwdModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-slate-800">變更衛生股長管理密碼</h3>
+        <button onclick="closeModal('changePwdModal')" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1.5">輸入新密碼（至少 4 碼）</label>
+        <input type="text" id="newAdminPwdInput" placeholder="請輸入新密碼..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('changePwdModal')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">取消</button>
+        <button onclick="saveNewPassword()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white">儲存新密碼</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 3：「未來某日互惠對調」智慧精靈視窗 ==================== -->
+  <div id="swapWizardModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-5 my-6">
+      <!-- 標題區 -->
+      <div class="flex items-start justify-between border-b border-slate-100 pb-3.5">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+            <i data-lucide="arrow-left-right" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <span class="text-xs font-bold text-amber-700 tracking-wide">雙向自動交換班表精靈</span>
+            <h3 class="text-lg font-bold text-slate-800">安排未來某日互惠對調</h3>
+          </div>
+        </div>
+        <button onclick="closeModal('swapWizardModal')" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- 步驟一：確認未到校人員與原因 -->
+      <div class="bg-rose-50/70 border border-rose-200/80 rounded-xl p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-bold text-rose-700 flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-full bg-rose-600 text-white inline-flex items-center justify-center text-[11px]">1</span>
+            確認未到校人員與事由
+          </div>
+          <span id="wizardSourceInfo" class="text-xs font-bold text-slate-700 bg-white px-2.5 py-1 rounded-lg border border-rose-200">
+            12/1 (二) ‧ 1.一般 ‧ 【01號 王馬傑】
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs text-slate-600 font-medium mr-1">請假/未到事由：</span>
+          <button type="button" onclick="setWizardReason('病假')" class="reason-chip px-2.5 py-1 rounded-lg bg-white hover:bg-rose-100 border border-rose-200 text-xs font-medium text-slate-700 transition">病假</button>
+          <button type="button" onclick="setWizardReason('事假')" class="reason-chip px-2.5 py-1 rounded-lg bg-white hover:bg-rose-100 border border-rose-200 text-xs font-medium text-slate-700 transition">事假</button>
+          <button type="button" onclick="setWizardReason('公假')" class="reason-chip px-2.5 py-1 rounded-lg bg-white hover:bg-rose-100 border border-rose-200 text-xs font-medium text-slate-700 transition">公假</button>
+          <button type="button" onclick="setWizardReason('遲到/未到')" class="reason-chip px-2.5 py-1 rounded-lg bg-white hover:bg-rose-100 border border-rose-200 text-xs font-medium text-slate-700 transition">遲到/未到</button>
+          <input type="text" id="wizardReasonInput" value="病假" placeholder="可自訂事由..." class="flex-1 min-w-[120px] px-3 py-1 rounded-lg border border-rose-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+      </div>
+
+      <!-- 步驟二：選擇未來代打同學（雙篩選模式切換） -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-full bg-blue-600 text-white inline-flex items-center justify-center text-[11px]">2</span>
+            選擇今日代打同學與交換的未來班次
+          </div>
+          <!-- 方式 A / 方式 B 切換按鈕 -->
+          <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+            <button type="button" onclick="setWizardFilterMode('byStudent')" id="filterModeBtn-byStudent" class="px-3 py-1 rounded-lg bg-white text-blue-600 shadow-sm transition">
+              方式 A：依同學找未來班次
+            </button>
+            <button type="button" onclick="setWizardFilterMode('byDate')" id="filterModeBtn-byDate" class="px-3 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition">
+              方式 B：依未來日期找代打人
+            </button>
+          </div>
+        </div>
+
+        <!-- 方式 A 容器：先選同學 -> 再選該生未來班次 -->
+        <div id="wizardModeByStudent" class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">1. 選擇今日可支援同學（已排除今日值日生）</label>
+            <input type="text" id="wizardStudentSearch" oninput="populateWizardStudents()" placeholder="輸入座號或姓名篩選..." class="w-full px-3 py-1.5 mb-1.5 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <select id="wizardStudentSelect" onchange="onWizardStudentChange()" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <!-- JS 動態填入 -->
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">2. 選擇要與其交換的未來輪值班次</label>
+            <select id="wizardFutureSlotSelect" onchange="updateWizardPreview()" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 h-[74px]" size="3">
+              <!-- JS 動態填入該生所有未來可交換班次 -->
+            </select>
+          </div>
+        </div>
+
+        <!-- 方式 B 容器：先選未來日期 -> 再選當天有排班的人 -->
+        <div id="wizardModeByDate" class="hidden grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">1. 選擇未來的某一個上課日</label>
+            <select id="wizardFutureDateSelect" onchange="onWizardFutureDateChange()" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <!-- JS 動態填入未來日期 -->
+            </select>
+            <p id="wizardDateConflictHint" class="text-[11px] text-slate-500 mt-1.5">已自動過濾雙方當日重複排班的衝突日期。</p>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">2. 點選該日值日生作為今日代打人</label>
+            <select id="wizardDateSlotSelect" onchange="updateWizardPreview()" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" size="3">
+              <!-- JS 動態填入該日可交換的同學與項目 -->
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- 步驟三：雙向交換即時預覽區（視覺化對照卡） -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-full bg-emerald-600 text-white inline-flex items-center justify-center text-[11px]">3</span>
+            雙向交換即時預覽（確認後將同時更新兩日班表）
+          </div>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
+            <i data-lucide="scale" class="w-3 h-3"></i>
+            雙方總輪值次數皆維持不變（±0 次）
+          </span>
+        </div>
+
+        <div id="wizardPreviewContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- JS 動態生成左右對照預覽卡 -->
+        </div>
+      </div>
+
+      <!-- 底部按鈕 -->
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+        <button onclick="closeModal('swapWizardModal')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">取消</button>
+        <button id="confirmSwapBtn" onclick="confirmMutualSwap()" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white shadow-sm flex items-center gap-1.5">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          確認執行雙向互惠對調
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 4：確認重置視窗 ==================== -->
+  <div id="resetModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100 space-y-4">
+      <div class="flex items-center gap-3 text-rose-600">
+        <div class="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <h3 class="text-lg font-bold text-slate-800">確認重置回初始班表？</h3>
+      </div>
+      <p class="text-sm text-slate-600">此動作將清除所有已執行的雙向互惠對調紀錄，並還原回最初排定的 57 天班表，確定要重置嗎？</p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('resetModal')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">取消</button>
+        <button onclick="executeReset()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white">確認重置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 提示訊息 Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-800 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toastMessage">操作成功</span>
+  </div>
+
+  <script>
+    // ==================== 一、 內建完整班級名單與排班資料 ====================
+    // 排除免排幹部：18號 張發金(實習)、37號 鄭金英(學藝)，實際輪值共 39 人
+    const ACTIVE_STUDENTS = [
+      { id: 1, name: "王馬傑" },
+      { id: 2, name: "王國海" },
+      { id: 3, name: "余玉杏" },
+      { id: 4, name: "李明心" },
+      { id: 5, name: "李國達" },
+      { id: 6, name: "阮成芳草" },
+      { id: 7, name: "阮英其" },
+      { id: 8, name: "周家薇" },
+      { id: 9, name: "周善期" },
+      { id: 10, name: "林志成" },
+      { id: 11, name: "林賢森" },
+      { id: 12, name: "武黃輝寶" },
+      { id: 13, name: "胡氏芳容" },
+      { id: 14, name: "范金英" },
+      { id: 15, name: "倫永鋒" },
+      { id: 16, name: "徐肇發" },
+      { id: 17, name: "張秀芳" },
+      { id: 19, name: "陳美緣" },
+      { id: 20, name: "曾李福" },
+      { id: 21, name: "馮天香" },
+      { id: 22, name: "黃企宏" },
+      { id: 23, name: "黃光雄" },
+      { id: 24, name: "黃至君" },
+      { id: 25, name: "黃美珠" },
+      { id: 26, name: "黃理傑" },
+      { id: 27, name: "黃意玲" },
+      { id: 28, name: "黃嘉偉" },
+      { id: 29, name: "葉松燕" },
+      { id: 30, name: "廖日天" },
+      { id: 31, name: "劉光明" },
+      { id: 32, name: "劉家恩" },
+      { id: 33, name: "盤如雪" },
+      { id: 34, name: "盤廣光" },
+      { id: 35, name: "蔡權玲" },
+      { id: 36, name: "鄧雲祥" },
+      { id: 38, name: "嚴新其英" },
+      { id: 39, name: "蘇世平" },
+      { id: 40, name: "李佳薇" },
+      { id: 41, name: "李林美" }
+    ];
+
+    const TASKS = [
+      { id: 0, title: "1.一般", short: "1.一般", icon: "trash-2", color: "blue" },
+      { id: 1, title: "2.保特瓶、鐵鋁罐、鋁鉑和塑膠", short: "2.資源回收", icon: "recycle", color: "emerald" },
+      { id: 2, title: "3.餐盒&廚餘", short: "3.餐盒&廚餘", icon: "utensils", color: "amber" },
+      { id: 3, title: "4.教室內部清潔(走道、地板、走廊)", short: "4.教室內部清潔", icon: "sparkles", color: "indigo" },
+      { id: 4, title: "5.教室黑板講台", short: "5.教室黑板講台", icon: "presentation", color: "purple" },
+      { id: 5, title: "6.戶外公共區域(操場籃球場)", short: "6.戶外公共區域", icon: "trees", color: "teal" }
+    ];
+
+    // 57 個上課日清單（2026/12/1 ~ 2027/2/26，已排除週六日與國定假日）
+    const SCHOOL_DAYS_META = [
+      { date: "2026-12-01", label: "12/1", day: "二" },
+      { date: "2026-12-02", label: "12/2", day: "三" },
+      { date: "2026-12-03", label: "12/3", day: "四" },
+      { date: "2026-12-04", label: "12/4", day: "五" },
+      { date: "2026-12-07", label: "12/7", day: "一" },
+      { date: "2026-12-08", label: "12/8", day: "二" },
+      { date: "2026-12-09", label: "12/9", day: "三" },
+      { date: "2026-12-10", label: "12/10", day: "四" },
+      { date: "2026-12-11", label: "12/11", day: "五" },
+      { date: "2026-12-14", label: "12/14", day: "一" },
+      { date: "2026-12-15", label: "12/15", day: "二" },
+      { date: "2026-12-16", label: "12/16", day: "三" },
+      { date: "2026-12-17", label: "12/17", day: "四" },
+      { date: "2026-12-18", label: "12/18", day: "五" },
+      { date: "2026-12-21", label: "12/21", day: "一" },
+      { date: "2026-12-22", label: "12/22", day: "二" },
+      { date: "2026-12-23", label: "12/23", day: "三" },
+      { date: "2026-12-24", label: "12/24", day: "四" },
+      { date: "2026-12-28", label: "12/28", day: "一" },
+      { date: "2026-12-29", label: "12/29", day: "二" },
+      { date: "2026-12-30", label: "12/30", day: "三" },
+      { date: "2026-12-31", label: "12/31", day: "四" },
+      { date: "2027-01-04", label: "1/4", day: "一" },
+      { date: "2027-01-05", label: "1/5", day: "二" },
+      { date: "2027-01-06", label: "1/6", day: "三" },
+      { date: "2027-01-07", label: "1/7", day: "四" },
+      { date: "2027-01-08", label: "1/8", day: "五" },
+      { date: "2027-01-11", label: "1/11", day: "一" },
+      { date: "2027-01-12", label: "1/12", day: "二" },
+      { date: "2027-01-13", label: "1/13", day: "三" },
+      { date: "2027-01-14", label: "1/14", day: "四" },
+      { date: "2027-01-15", label: "1/15", day: "五" },
+      { date: "2027-01-18", label: "1/18", day: "一" },
+      { date: "2027-01-19", label: "1/19", day: "二" },
+      { date: "2027-01-20", label: "1/20", day: "三" },
+      { date: "2027-01-21", label: "1/21", day: "四" },
+      { date: "2027-01-22", label: "1/22", day: "五" },
+      { date: "2027-01-25", label: "1/25", day: "一" },
+      { date: "2027-01-26", label: "1/26", day: "二" },
+      { date: "2027-01-27", label: "1/27", day: "三" },
+      { date: "2027-01-28", label: "1/28", day: "四" },
+      { date: "2027-01-29", label: "1/29", day: "五" },
+      { date: "2027-02-01", label: "2/1", day: "一" },
+      { date: "2027-02-02", label: "2/2", day: "二" },
+      { date: "2027-02-03", label: "2/3", day: "三" },
+      { date: "2027-02-04", label: "2/4", day: "四" },
+      { date: "2027-02-12", label: "2/12", day: "五" },
+      { date: "2027-02-15", label: "2/15", day: "一" },
+      { date: "2027-02-16", label: "2/16", day: "二" },
+      { date: "2027-02-17", label: "2/17", day: "三" },
+      { date: "2027-02-18", label: "2/18", day: "四" },
+      { date: "2027-02-19", label: "2/19", day: "五" },
+      { date: "2027-02-22", label: "2/22", day: "一" },
+      { date: "2027-02-23", label: "2/23", day: "二" },
+      { date: "2027-02-24", label: "2/24", day: "三" },
+      { date: "2027-02-25", label: "2/25", day: "四" },
+      { date: "2027-02-26", label: "2/26", day: "五" }
+    ];
+
+    const STORAGE_KEY = "qiaozi_3ab_mutual_swap_v2";
+
+    // ==================== 二、 應用程式狀態 ====================
+    let state = {
+      schedule: [],              // 57 天班表，每天含 6 個 slots
+      swapLogs: [],              // 雙向互惠對調紀錄
+      isAdmin: false,            // 是否開啟衛生股長管理模式
+      adminPassword: "1234",     // 管理密碼
+      currentDayIdx: 0,          // 今日看板目前檢視的日期索引 (預設 12/1 週二)
+      selectedPersonalName: "王馬傑",
+      monthFilter: "all",
+      // 精靈視窗狀態
+      wizard: {
+        sourceDayIdx: 0,
+        sourceTaskIdx: 0,
+        filterMode: "byStudent", // 'byStudent' | 'byDate'
+        selectedTarget: null     // { targetDayIdx, targetTaskIdx }
+      }
+    };
+
+    // 透過姓名取得學生物件
+    function getStudentByName(name) {
+      return ACTIVE_STUDENTS.find(s => s.name === name) || { id: 0, name };
+    }
+
+    function formatSeat(id) {
+      return String(id).padStart(2, "0");
+    }
+
+    // 依序從 39 人循環每 6 人一組排入 57 天初始班表
+    function buildInitialSchedule() {
+      let pointer = 0;
+      const totalStudents = ACTIVE_STUDENTS.length; // 39人
+      return SCHOOL_DAYS_META.map(meta => {
+        const slots = [];
+        for (let t = 0; t < 6; t++) {
+          const student = ACTIVE_STUDENTS[pointer % totalStudents];
+          pointer++;
+          slots.push({
+            initialName: student.name, // 最初原始排定人員
+            currentName: student.name, // 目前實際排定人員
+            swapBadge: null            // 若有互惠對調，儲存顯示資訊 { partnerName, partnerDateLabel, partnerTaskShort, direction, reason }
+          });
+        }
+        return {
+          date: meta.date,
+          label: meta.label,
+          day: meta.day,
+          slots
+        };
+      });
+    }
+
+    // 讀取本機儲存資料
+    function loadStateFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.schedule) && parsed.schedule.length === SCHOOL_DAYS_META.length) {
+            state.schedule = parsed.schedule;
+            state.swapLogs = parsed.swapLogs || [];
+            state.adminPassword = parsed.adminPassword || "1234";
+            return;
+          }
+        }
+      } catch (e) {
+        console.error("讀取 localStorage 失敗:", e);
+      }
+      state.schedule = buildInitialSchedule();
+      state.swapLogs = [];
+      state.adminPassword = "1234";
+    }
+
+    // 寫入本機儲存資料
+    function saveStateToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          schedule: state.schedule,
+          swapLogs: state.swapLogs,
+          adminPassword: state.adminPassword
+        }));
+      } catch (e) {
+        console.error("寫入 localStorage 失敗:", e);
+      }
+    }
+
+    // 自動偵測今日日期（若在 12/1~2/26 上課日內則自動跳轉，預設 12/1 週二）
+    function detectInitialDayIndex() {
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      const foundIdx = state.schedule.findIndex(d => d.date === todayStr);
+      return foundIdx !== -1 ? foundIdx : 0;
+    }
+
+    // ==================== 三、 分頁與主畫面渲染 ====================
+
+    function switchTab(tabName) {
+      ["today", "personal", "schedule"].forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tabName) {
+          view.classList.remove("hidden");
+          btn.classList.add("bg-white", "text-blue-600", "shadow-sm", "font-semibold");
+          btn.classList.remove("text-slate-600", "font-medium");
+        } else {
+          view.classList.add("hidden");
+          btn.classList.remove("bg-white", "text-blue-600", "shadow-sm", "font-semibold");
+          btn.classList.add("text-slate-600", "font-medium");
+        }
+      });
+
+      if (tabName === "today") renderTodayBoard();
+      if (tabName === "personal") {
+        renderStudentQuickGrid();
+        renderPersonalDetail(state.selectedPersonalName);
+      }
+      if (tabName === "schedule") {
+        renderFullScheduleTable();
+        renderSwapHistoryTable();
+      }
+    }
+
+    // 更新日期下拉選單
+    function populateDateDropdown() {
+      const select = document.getElementById("dateSelect");
+      select.innerHTML = state.schedule.map((d, idx) => {
+        const hasSwap = d.slots.some(s => s.swapBadge !== null);
+        return `<option value="${idx}">${d.label} (${d.day})${hasSwap ? " ⇄ 有互惠對調" : ""}</option>`;
+      }).join("");
+      select.value = state.currentDayIdx;
+    }
+
+    // 渲染分頁 1：今日值日生看板
+    function renderTodayBoard() {
+      populateDateDropdown();
+      const dayData = state.schedule[state.currentDayIdx];
+      const [y, m, d] = dayData.date.split("-");
+      document.getElementById("selectedDateDisplay").textContent = `${y}/${Number(m)}/${Number(d)} (星期${dayData.day})`;
+
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      const todayTag = document.getElementById("todayTag");
+      if (dayData.date === todayStr) {
+        todayTag.classList.remove("hidden");
+      } else {
+        todayTag.classList.add("hidden");
+      }
+
+      document.getElementById("prevDayBtn").disabled = state.currentDayIdx === 0;
+      document.getElementById("nextDayBtn").disabled = state.currentDayIdx === state.schedule.length - 1;
+
+      const colorMap = {
+        blue: { bg: "bg-blue-50", text: "text-blue-600" },
+        emerald: { bg: "bg-emerald-50", text: "text-emerald-600" },
+        amber: { bg: "bg-amber-50", text: "text-amber-600" },
+        indigo: { bg: "bg-indigo-50", text: "text-indigo-600" },
+        purple: { bg: "bg-purple-50", text: "text-purple-600" },
+        teal: { bg: "bg-teal-50", text: "text-teal-600" }
+      };
+
+      const container = document.getElementById("dailyCardsContainer");
+      container.innerHTML = dayData.slots.map((slot, taskIdx) => {
+        const task = TASKS[taskIdx];
+        const c = colorMap[task.color];
+        const curStudent = getStudentByName(slot.currentName);
+        const isSwapped = slot.swapBadge !== null;
+
+        // 雙向調度徽章明細
+        let swapBadgeHtml = "";
+        if (isSwapped) {
+          const b = slot.swapBadge;
+          const badgeDesc = b.direction === "in"
+            ? `原 ${b.absentName} ⇄ ${b.targetDateLabel} ${curStudent.name}（今日由 ${curStudent.name} 代打，${b.targetDateLabel} 由 ${b.absentName} 補班）`
+            : `與 ${b.sourceDateLabel} 對調補班（替 ${b.absentName} 補做，${b.sourceDateLabel} 已由 ${curStudent.name} 代打）`;
+
+          swapBadgeHtml = `
+            <div class="mt-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+              <div class="font-bold flex items-center gap-1 text-amber-800">
+                <span>🔄 互惠對調：</span>
+              </div>
+              <p class="leading-relaxed text-[11px] sm:text-xs">${badgeDesc}</p>
+              <div class="text-[11px] text-amber-700/80">事由：${b.reason}</div>
+            </div>
+          `;
+        }
+
+        // 衛生股長管理模式下顯示「未到校 ➔ 安排未來互惠對調」按鈕
+        const adminBtnHtml = state.isAdmin ? `
+          <button onclick="openSwapWizard(${state.currentDayIdx}, ${taskIdx})" class="mt-3.5 w-full py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95">
+            <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
+            未到校 ➔ 安排未來互惠對調
+          </button>
+        ` : "";
+
+        return `
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border ${isSwapped ? "border-amber-300 ring-2 ring-amber-100" : "border-slate-200"} shadow-sm flex flex-col justify-between transition hover:shadow-md">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg ${c.bg} ${c.text} text-xs font-bold">
+                  <i data-lucide="${task.icon}" class="w-3.5 h-3.5"></i>
+                  ${task.title}
+                </span>
+                ${isSwapped ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">⇄ 已對調</span>' : ""}
+              </div>
+
+              <div class="flex items-center gap-3.5 mt-2">
+                <div class="w-12 h-12 rounded-2xl ${isSwapped ? "bg-amber-500 text-white" : "bg-slate-800 text-white"} flex flex-col items-center justify-center shrink-0 shadow-sm">
+                  <span class="text-[10px] opacity-80 leading-none">座號</span>
+                  <span class="text-lg font-bold leading-tight">${formatSeat(curStudent.id)}</span>
+                </div>
+                <div>
+                  <div class="text-xs text-slate-400 font-medium">${isSwapped ? "實際執行值日生" : "負責同學"}</div>
+                  <div class="text-xl font-bold text-slate-800">${curStudent.name}</div>
+                </div>
+              </div>
+              ${swapBadgeHtml}
+            </div>
+            ${adminBtnHtml}
+          </div>
+        `;
+      }).join("");
+
+      // 當天異動摘要列表
+      const relatedLogs = state.swapLogs.filter(
+        l => l.sourceDate === dayData.date || l.targetDate === dayData.date
+      );
+      const logsBox = document.getElementById("dailyLogsBox");
+      const logsList = document.getElementById("dailyLogsList");
+      if (relatedLogs.length > 0) {
+        logsBox.classList.remove("hidden");
+        logsList.innerHTML = relatedLogs.map(l => `
+          <li class="flex items-start gap-2">
+            <span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
+            <span>${l.summary}</span>
+          </li>
+        `).join("");
+      } else {
+        logsBox.classList.add("hidden");
+      }
+
+      lucide.createIcons();
+    }
+
+    function changeDay(offset) {
+      const next = state.currentDayIdx + offset;
+      if (next >= 0 && next < state.schedule.length) {
+        state.currentDayIdx = next;
+        renderTodayBoard();
+      }
+    }
+
+    function selectDateByIndex(idx) {
+      state.currentDayIdx = Number(idx);
+      renderTodayBoard();
+    }
+
+    // ==================== 四、 分頁 2：個人班表查詢 ====================
+
+    function renderStudentQuickGrid() {
+      const kw = (document.getElementById("studentSearchInput").value || "").trim().toLowerCase();
+      const grid = document.getElementById("studentQuickGrid");
+      const filtered = ACTIVE_STUDENTS.filter(s =>
+        s.name.toLowerCase().includes(kw) || formatSeat(s.id).includes(kw) || String(s.id) === kw
+      );
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-xs text-slate-400 py-2">找不到符合「${kw}」的同學</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(s => {
+        const isSelected = s.name === state.selectedPersonalName;
+        return `
+          <button onclick="selectPersonalStudent('${s.name}')" class="px-2 py-1.5 rounded-xl text-xs font-medium border transition truncate text-left flex items-center gap-1 ${
+            isSelected
+              ? "bg-blue-600 text-white border-blue-600 shadow-sm font-bold"
+              : "bg-slate-50 hover:bg-blue-50 text-slate-700 border-slate-200"
+          }">
+            <span class="opacity-75 font-mono text-[11px]">${formatSeat(s.id)}</span>
+            <span class="truncate">${s.name}</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function filterStudentButtons() {
+      renderStudentQuickGrid();
+      const kw = (document.getElementById("studentSearchInput").value || "").trim().toLowerCase();
+      const exact = ACTIVE_STUDENTS.find(s => s.name.toLowerCase() === kw || formatSeat(s.id) === kw || String(s.id) === kw);
+      if (exact) {
+        selectPersonalStudent(exact.name);
+      }
+    }
+
+    function selectPersonalStudent(name) {
+      state.selectedPersonalName = name;
+      renderStudentQuickGrid();
+      renderPersonalDetail(name);
+    }
+
+    function renderPersonalDetail(studentName) {
+      const student = getStudentByName(studentName);
+      const container = document.getElementById("personalResultContainer");
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      // 蒐集目前實際排定的班次
+      const activeDuties = [];
+      state.schedule.forEach((day, dayIdx) => {
+        day.slots.forEach((slot, taskIdx) => {
+          if (slot.currentName === studentName) {
+            activeDuties.push({
+              dayIdx,
+              date: day.date,
+              label: day.label,
+              day: day.day,
+              task: TASKS[taskIdx].title,
+              swapBadge: slot.swapBadge,
+              isPast: day.date < todayStr
+            });
+          }
+        });
+      });
+
+      // 蒐集該生參與過的所有互惠對調紀錄（包含換入代打 & 換出請假）
+      const studentSwaps = state.swapLogs.filter(
+        l => l.absentName === studentName || l.subName === studentName
+      );
+
+      container.innerHTML = `
+        <div class="space-y-4">
+          <!-- 個人統計摘要卡 -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-2xl bg-blue-600 text-white flex flex-col items-center justify-center font-bold shrink-0">
+                <span class="text-[10px] opacity-80">座號</span>
+                <span class="text-lg">${formatSeat(student.id)}</span>
+              </div>
+              <div>
+                <div class="text-xs text-slate-400">查詢同學</div>
+                <div class="text-xl font-bold text-slate-800">${student.name}</div>
+              </div>
+            </div>
+
+            <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3.5">
+              <div class="text-xs text-blue-700 font-medium">本學期總輪值次數</div>
+              <div class="text-2xl font-bold text-blue-700 mt-0.5">${activeDuties.length} <span class="text-xs font-normal">次（維持公平一致）</span></div>
+            </div>
+
+            <div class="bg-amber-50/70 border border-amber-100 rounded-xl p-3.5">
+              <div class="text-xs text-amber-800 font-medium">互惠對調異動次數</div>
+              <div class="text-2xl font-bold text-amber-700 mt-0.5">${studentSwaps.length} <span class="text-xs font-normal">筆雙向交換</span></div>
+            </div>
+          </div>
+
+          <!-- 互惠對調明細提醒區（若有換出或換入紀錄則特別列出） -->
+          ${studentSwaps.length > 0 ? `
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2.5">
+              <div class="text-sm font-bold text-amber-900 flex items-center gap-1.5">
+                <i data-lucide="arrow-left-right" class="w-4 h-4 text-amber-600"></i>
+                <span>${student.name} 的互惠對調換入 / 換出紀錄</span>
+              </div>
+              <div class="space-y-2">
+                ${studentSwaps.map(l => {
+                  const isAbsentSide = l.absentName === studentName;
+                  return isAbsentSide
+                    ? `<div class="bg-white/90 rounded-xl p-3 border border-amber-200 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold mr-1.5">已對調換出</span>
+                          原定 <strong>${l.sourceDateLabel} (${l.sourceTaskShort})</strong> 由 ${l.subName} 代打 ➔ 改為 <strong>${l.targetDateLabel} (${l.targetTaskShort})</strong> 補班
+                        </div>
+                        <span class="text-slate-400">事由：${l.reason}</span>
+                      </div>`
+                    : `<div class="bg-white/90 rounded-xl p-3 border border-amber-200 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold mr-1.5">代打補班換入</span>
+                          於 <strong>${l.sourceDateLabel} (${l.sourceTaskShort})</strong> 幫 ${l.absentName} 代打 ➔ 原 <strong>${l.targetDateLabel} (${l.targetTaskShort})</strong> 已換出給 ${l.absentName}
+                        </div>
+                        <span class="text-slate-400">事由：${l.reason}</span>
+                      </div>`;
+                }).join("")}
+              </div>
+            </div>
+          ` : ""}
+
+          <!-- 最新實際排班時間軸清單 -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+              <h3 class="font-bold text-slate-800 text-sm">最新調整後輪值日程表（共 ${activeDuties.length} 次）</h3>
+              <span class="text-xs text-slate-400">點擊日期可跳轉當日看板</span>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${activeDuties.map(d => {
+                let swapTag = "";
+                if (d.swapBadge) {
+                  swapTag = d.swapBadge.direction === "in"
+                    ? `<span class="inline-block mt-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-medium">⇄ 代打換入（原定 ${d.swapBadge.absentName}，原班次已換至 ${d.swapBadge.targetDateLabel}）</span>`
+                    : `<span class="inline-block mt-1 px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-xs font-medium">⇄ 對調補班（替 ${d.swapBadge.absentName} 補做 ${d.swapBadge.sourceDateLabel} 班次）</span>`;
+                }
+
+                return `
+                  <div onclick="jumpToDay(${d.dayIdx})" class="p-4 hover:bg-slate-50 cursor-pointer flex flex-wrap items-center justify-between gap-3 transition">
+                    <div class="flex items-start sm:items-center gap-3">
+                      <span class="px-2.5 py-1.5 rounded-xl ${d.swapBadge ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-800"} font-bold text-sm w-24 text-center shrink-0">
+                        ${d.label} (${d.day})
+                      </span>
+                      <div>
+                        <div class="font-semibold text-slate-800 text-sm">${d.task}</div>
+                        ${swapTag}
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-2 ml-auto">
+                      ${d.isPast
+                        ? '<span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-xs font-medium">已過日期</span>'
+                        : '<span class="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-600 text-xs font-semibold">待執行</span>'}
+                      <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                    </div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    // ==================== 五、 分頁 3：全學期總覽與調度紀錄 ====================
+
+    function setMonthFilter(month) {
+      state.monthFilter = month;
+      ["all", "12", "1", "2"].forEach(m => {
+        const btn = document.getElementById(`month-${m}`);
+        if (m === month) {
+          btn.classList.add("bg-white", "text-blue-600", "shadow-sm");
+          btn.classList.remove("text-slate-600");
+        } else {
+          btn.classList.remove("bg-white", "text-blue-600", "shadow-sm");
+          btn.classList.add("text-slate-600");
+        }
+      });
+      renderFullScheduleTable();
+    }
+
+    function renderFullScheduleTable() {
+      const tbody = document.getElementById("fullScheduleTableBody");
+      const filteredDays = state.schedule.map((d, idx) => ({ ...d, idx })).filter(d => {
+        if (state.monthFilter === "all") return true;
+        if (state.monthFilter === "12") return d.date.startsWith("2026-12");
+        if (state.monthFilter === "1") return d.date.startsWith("2027-01");
+        if (state.monthFilter === "2") return d.date.startsWith("2027-02");
+        return true;
+      });
+
+      tbody.innerHTML = filteredDays.map(d => `
+        <tr onclick="jumpToDay(${d.idx})" class="hover:bg-blue-50/50 cursor-pointer transition">
+          <td class="py-3 px-3 font-semibold text-slate-800 whitespace-nowrap sticky left-0 bg-white z-10">
+            ${d.label} <span class="text-slate-400 font-normal">(${d.day})</span>
+          </td>
+          ${d.slots.map(slot => `
+            <td class="py-3 px-3 whitespace-nowrap">
+              ${slot.swapBadge
+                ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-semibold text-xs border border-amber-200" title="雙向互惠對調（原定：${slot.initialName}）">
+                    <span>⇄</span>
+                    <span>${slot.currentName}</span>
+                   </span>`
+                : `<span class="text-slate-700">${slot.currentName}</span>`
+              }
+            </td>
+          `).join("")}
+        </tr>
+      `).join("");
+    }
+
+    function renderSwapHistoryTable() {
+      const container = document.getElementById("swapHistoryContainer");
+      document.getElementById("swapHistoryTotalTag").textContent = `共 ${state.swapLogs.length} 筆對調紀錄`;
+      document.getElementById("logCountBadge").textContent = state.swapLogs.length;
+
+      if (state.swapLogs.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10 text-slate-400 space-y-2">
+            <i data-lucide="repeat" class="w-8 h-8 mx-auto opacity-40"></i>
+            <p class="text-sm">目前尚無任何雙向互惠對調紀錄</p>
+            <p class="text-xs">衛生股長可開啟右上角「管理模式」，於今日看板安排未到校人員之互惠對調。</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold text-xs">
+                <th class="py-3 px-3">登記時間</th>
+                <th class="py-3 px-3">未到校人員 (請假方)</th>
+                <th class="py-3 px-3">代打人員 (支援方)</th>
+                <th class="py-3 px-3">雙向交換明細</th>
+                <th class="py-3 px-3">事由</th>
+                <th class="py-3 px-3 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${state.swapLogs.slice().reverse().map((log, revIdx) => {
+                const realIdx = state.swapLogs.length - 1 - revIdx;
+                return `
+                  <tr class="hover:bg-slate-50">
+                    <td class="py-3 px-3 text-slate-400 text-xs whitespace-nowrap">${log.createdAt}</td>
+                    <td class="py-3 px-3 font-bold text-rose-600 whitespace-nowrap">${log.absentName}</td>
+                    <td class="py-3 px-3 font-bold text-emerald-600 whitespace-nowrap">${log.subName}</td>
+                    <td class="py-3 px-3 text-slate-700">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="px-2 py-0.5 rounded bg-slate-100 font-medium">${log.sourceDateLabel} (${log.sourceTaskShort})</span>
+                        <span class="text-amber-600 font-bold">⇄</span>
+                        <span class="px-2 py-0.5 rounded bg-slate-100 font-medium">${log.targetDateLabel} (${log.targetTaskShort})</span>
+                      </div>
+                    </td>
+                    <td class="py-3 px-3 text-slate-600 whitespace-nowrap">${log.reason}</td>
+                    <td class="py-3 px-3 text-right whitespace-nowrap">
+                      <button onclick="undoSwapLog(${realIdx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition">
+                        <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+                        撤銷還原
+                      </button>
+                    </td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    function jumpToDay(dayIdx) {
+      state.currentDayIdx = dayIdx;
+      switchTab("today");
+    }
+
+    // ==================== 六、 衛生股長管理模式與雙向互惠對調精靈 ====================
+
+    function handleAdminToggle() {
+      if (state.isAdmin) {
+        state.isAdmin = false;
+        updateAdminUI();
+        showToast("已退出衛生股長管理模式");
+      } else {
+        document.getElementById("adminPasswordInput").value = "";
+        document.getElementById("adminLoginError").classList.add("hidden");
+        document.getElementById("hintPwdText").textContent = state.adminPassword;
+        openModal("adminLoginModal");
+        setTimeout(() => document.getElementById("adminPasswordInput").focus(), 100);
+      }
+    }
+
+    function quickFillAdminPassword() {
+      document.getElementById("adminPasswordInput").value = state.adminPassword;
+      verifyAdminPassword();
+    }
+
+    function verifyAdminPassword() {
+      const inputPwd = document.getElementById("adminPasswordInput").value;
+      if (inputPwd === state.adminPassword) {
+        state.isAdmin = true;
+        closeModal("adminLoginModal");
+        updateAdminUI();
+        showToast("衛生股長管理模式已解鎖！");
+      } else {
+        document.getElementById("adminLoginError").classList.remove("hidden");
+      }
+    }
+
+    function openChangePasswordModal() {
+      document.getElementById("newAdminPwdInput").value = "";
+      openModal("changePwdModal");
+    }
+
+    function saveNewPassword() {
+      const newPwd = document.getElementById("newAdminPwdInput").value.trim();
+      if (newPwd.length < 4) {
+        showToast("密碼長度至少需 4 個字元！");
+        return;
+      }
+      state.adminPassword = newPwd;
+      saveStateToStorage();
+      closeModal("changePwdModal");
+      showToast("管理密碼已更新！");
+    }
+
+    function updateAdminUI() {
+      const badge = document.getElementById("adminBadge");
+      const toolbar = document.getElementById("adminToolbar");
+      const btnText = document.getElementById("adminBtnText");
+      const btn = document.getElementById("toggleAdminBtn");
+
+      if (state.isAdmin) {
+        badge.classList.remove("hidden");
+        toolbar.classList.remove("hidden");
+        btnText.textContent = "退出管理模式";
+        btn.classList.add("bg-amber-100", "border-amber-300", "text-amber-900");
+      } else {
+        badge.classList.add("hidden");
+        toolbar.classList.add("hidden");
+        btnText.textContent = "衛生股長管理模式";
+        btn.classList.remove("bg-amber-100", "border-amber-300", "text-amber-900");
+      }
+      renderTodayBoard();
+    }
+
+    // ---- 開啟「未來某日互惠對調」智慧精靈 ----
+    function openSwapWizard(sourceDayIdx, sourceTaskIdx) {
+      if (sourceDayIdx >= state.schedule.length - 1) {
+        showToast("最後一個上課日之後已無未來排班可對調！");
+        return;
+      }
+
+      state.wizard.sourceDayIdx = sourceDayIdx;
+      state.wizard.sourceTaskIdx = sourceTaskIdx;
+      state.wizard.selectedTarget = null;
+
+      const sourceDay = state.schedule[sourceDayIdx];
+      const sourceSlot = sourceDay.slots[sourceTaskIdx];
+      const absentStudent = getStudentByName(sourceSlot.currentName);
+      const task = TASKS[sourceTaskIdx];
+
+      document.getElementById("wizardSourceInfo").textContent =
+        `${sourceDay.label} (${sourceDay.day}) ‧ ${task.short} ‧ 【${formatSeat(absentStudent.id)}號 ${absentStudent.name}】`;
+      document.getElementById("wizardReasonInput").value = "病假";
+      document.getElementById("wizardStudentSearch").value = "";
+
+      setWizardFilterMode("byStudent");
+      openModal("swapWizardModal");
+    }
+
+    function setWizardReason(reason) {
+      document.getElementById("wizardReasonInput").value = reason;
+    }
+
+    function setWizardFilterMode(mode) {
+      state.wizard.filterMode = mode;
+      const btnA = document.getElementById("filterModeBtn-byStudent");
+      const btnB = document.getElementById("filterModeBtn-byDate");
+      const boxA = document.getElementById("wizardModeByStudent");
+      const boxB = document.getElementById("wizardModeByDate");
+
+      if (mode === "byStudent") {
+        btnA.classList.add("bg-white", "text-blue-600", "shadow-sm");
+        btnA.classList.remove("text-slate-600");
+        btnB.classList.remove("bg-white", "text-blue-600", "shadow-sm");
+        btnB.classList.add("text-slate-600");
+        boxA.classList.remove("hidden");
+        boxB.classList.add("hidden");
+        boxB.classList.remove("grid");
+        populateWizardStudents();
+      } else {
+        btnB.classList.add("bg-white", "text-blue-600", "shadow-sm");
+        btnB.classList.remove("text-slate-600");
+        btnA.classList.remove("bg-white", "text-blue-600", "shadow-sm");
+        btnA.classList.add("text-slate-600");
+        boxB.classList.remove("hidden");
+        boxB.classList.add("grid");
+        boxA.classList.add("hidden");
+        populateWizardFutureDates();
+      }
+    }
+
+    // 方式 A：依同學找未來班次
+    function populateWizardStudents() {
+      const { sourceDayIdx, sourceTaskIdx } = state.wizard;
+      const sourceDay = state.schedule[sourceDayIdx];
+      const absentName = sourceDay.slots[sourceTaskIdx].currentName;
+      // 當天已排班的 6 位同學（排除請假者與今日已有工作的同學，避免同日兼任兩項）
+      const todayBusyNames = sourceDay.slots.map(s => s.currentName);
+      const kw = (document.getElementById("wizardStudentSearch").value || "").trim().toLowerCase();
+
+      // 找出所有今日未排班、且在未來至少有 1 個無衝突可對調班次的同學
+      const validStudents = ACTIVE_STUDENTS.filter(st => {
+        if (todayBusyNames.includes(st.name)) return false;
+        if (kw && !st.name.toLowerCase().includes(kw) && !formatSeat(st.id).includes(kw)) return false;
+        const futureSlots = getValidFutureSlotsForStudent(st.name, sourceDayIdx, absentName);
+        return futureSlots.length > 0;
+      });
+
+      const select = document.getElementById("wizardStudentSelect");
+      if (validStudents.length === 0) {
+        select.innerHTML = `<option value="">無符合條件的可代打同學</option>`;
+        document.getElementById("wizardFutureSlotSelect").innerHTML = "";
+        state.wizard.selectedTarget = null;
+        updateWizardPreview();
+        return;
+      }
+
+      select.innerHTML = validStudents.map(st =>
+        `<option value="${st.name}">${formatSeat(st.id)}號 ${st.name}</option>`
+      ).join("");
+
+      onWizardStudentChange();
+    }
+
+    // 取得某位代打同學在 sourceDayIdx 之後、且請假人當天無排班衝突的所有未來班次
+    function getValidFutureSlotsForStudent(subName, sourceDayIdx, absentName) {
+      const results = [];
+      for (let dIdx = sourceDayIdx + 1; dIdx < state.schedule.length; dIdx++) {
+        const fDay = state.schedule[dIdx];
+        // 若請假人在該未來日已經有其他打掃工作，則不可交換到那天（避免同天打掃兩次）
+        const absentAlreadyBusyThatDay = fDay.slots.some(s => s.currentName === absentName);
+        if (absentAlreadyBusyThatDay) continue;
+
+        fDay.slots.forEach((fSlot, tIdx) => {
+          if (fSlot.currentName === subName) {
+            results.push({
+              targetDayIdx: dIdx,
+              targetTaskIdx: tIdx,
+              label: `${fDay.label} (${fDay.day}) ‧ ${TASKS[tIdx].short}`
+            });
+          }
+        });
+      }
+      return results;
+    }
+
+    function onWizardStudentChange() {
+      const subName = document.getElementById("wizardStudentSelect").value;
+      const slotSelect = document.getElementById("wizardFutureSlotSelect");
+      if (!subName) {
+        slotSelect.innerHTML = "";
+        state.wizard.selectedTarget = null;
+        updateWizardPreview();
+        return;
+      }
+
+      const { sourceDayIdx, sourceTaskIdx } = state.wizard;
+      const absentName = state.schedule[sourceDayIdx].slots[sourceTaskIdx].currentName;
+      const futureSlots = getValidFutureSlotsForStudent(subName, sourceDayIdx, absentName);
+
+      slotSelect.innerHTML = futureSlots.map((item, idx) =>
+        `<option value="${item.targetDayIdx}|${item.targetTaskIdx}" ${idx === 0 ? "selected" : ""}>${item.label}</option>`
+      ).join("");
+
+      updateWizardPreview();
+    }
+
+    // 方式 B：依未來日期找代打人
+    function populateWizardFutureDates() {
+      const { sourceDayIdx, sourceTaskIdx } = state.wizard;
+      const sourceDay = state.schedule[sourceDayIdx];
+      const absentName = sourceDay.slots[sourceTaskIdx].currentName;
+      const todayBusyNames = sourceDay.slots.map(s => s.currentName);
+
+      const validDates = [];
+      for (let dIdx = sourceDayIdx + 1; dIdx < state.schedule.length; dIdx++) {
+        const fDay = state.schedule[dIdx];
+        const absentBusy = fDay.slots.some(s => s.currentName === absentName);
+        if (absentBusy) continue;
+
+        const validSlots = fDay.slots
+          .map((s, tIdx) => ({ slot: s, tIdx }))
+          .filter(item => !todayBusyNames.includes(item.slot.currentName));
+
+        if (validSlots.length > 0) {
+          validDates.push({ dIdx, fDay, validSlots });
+        }
+      }
+
+      const dateSelect = document.getElementById("wizardFutureDateSelect");
+      if (validDates.length === 0) {
+        dateSelect.innerHTML = `<option value="">無可對調的未來日期</option>`;
+        document.getElementById("wizardDateSlotSelect").innerHTML = "";
+        state.wizard.selectedTarget = null;
+        updateWizardPreview();
+        return;
+      }
+
+      dateSelect.innerHTML = validDates.map(vd =>
+        `<option value="${vd.dIdx}">${vd.fDay.label} (星期${vd.fDay.day}) - ${vd.validSlots.length} 人可交換</option>`
+      ).join("");
+
+      onWizardFutureDateChange();
+    }
+
+    function onWizardFutureDateChange() {
+      const targetDayIdx = Number(document.getElementById("wizardFutureDateSelect").value);
+      const slotSelect = document.getElementById("wizardDateSlotSelect");
+      if (!targetDayIdx) {
+        slotSelect.innerHTML = "";
+        state.wizard.selectedTarget = null;
+        updateWizardPreview();
+        return;
+      }
+
+      const { sourceDayIdx } = state.wizard;
+      const todayBusyNames = state.schedule[sourceDayIdx].slots.map(s => s.currentName);
+      const fDay = state.schedule[targetDayIdx];
+
+      const validSlots = fDay.slots
+        .map((s, tIdx) => ({ slot: s, tIdx }))
+        .filter(item => !todayBusyNames.includes(item.slot.currentName));
+
+      slotSelect.innerHTML = validSlots.map((item, idx) => {
+        const st = getStudentByName(item.slot.currentName);
+        return `<option value="${targetDayIdx}|${item.tIdx}" ${idx === 0 ? "selected" : ""}>${formatSeat(st.id)}號 ${st.name}（${TASKS[item.tIdx].short}）</option>`;
+      }).join("");
+
+      updateWizardPreview();
+    }
+
+    // 步驟三：雙向交換即時預覽區（視覺化對照卡）
+    function updateWizardPreview() {
+      const selectEl = state.wizard.filterMode === "byStudent"
+        ? document.getElementById("wizardFutureSlotSelect")
+        : document.getElementById("wizardDateSlotSelect");
+
+      const previewContainer = document.getElementById("wizardPreviewContainer");
+      const confirmBtn = document.getElementById("confirmSwapBtn");
+
+      if (!selectEl || !selectEl.value) {
+        state.wizard.selectedTarget = null;
+        confirmBtn.disabled = true;
+        previewContainer.innerHTML = `
+          <div class="col-span-full p-4 rounded-xl bg-slate-100 text-center text-xs text-slate-500">
+            請先於上方選擇要交換的代打同學與未來班次
+          </div>
+        `;
+        return;
+      }
+
+      const [targetDayIdx, targetTaskIdx] = selectEl.value.split("|").map(Number);
+      state.wizard.selectedTarget = { targetDayIdx, targetTaskIdx };
+      confirmBtn.disabled = false;
+
+      const { sourceDayIdx, sourceTaskIdx } = state.wizard;
+      const sourceDay = state.schedule[sourceDayIdx];
+      const sourceSlot = sourceDay.slots[sourceTaskIdx];
+      const sourceTask = TASKS[sourceTaskIdx];
+      const absentStudent = getStudentByName(sourceSlot.currentName);
+
+      const targetDay = state.schedule[targetDayIdx];
+      const targetSlot = targetDay.slots[targetTaskIdx];
+      const targetTask = TASKS[targetTaskIdx];
+      const subStudent = getStudentByName(targetSlot.currentName);
+
+      previewContainer.innerHTML = `
+        <!-- 左卡：今日班表變動 -->
+        <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 space-y-1.5">
+          <div class="text-[11px] font-bold text-blue-700">【今日 ${sourceDay.label}(${sourceDay.day}) - ${sourceTask.short}】</div>
+          <div class="flex items-center justify-between text-xs bg-white p-2 rounded-lg border border-blue-100">
+            <span class="text-slate-500 line-through">${formatSeat(absentStudent.id)} ${absentStudent.name}</span>
+            <span class="text-blue-600 font-bold">➔ 改由【${formatSeat(subStudent.id)} ${subStudent.name}】執行</span>
+          </div>
+        </div>
+
+        <!-- 右卡：未來班表變動 -->
+        <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1.5">
+          <div class="text-[11px] font-bold text-amber-800">【未來 ${targetDay.label}(${targetDay.day}) - ${targetTask.short}】</div>
+          <div class="flex items-center justify-between text-xs bg-white p-2 rounded-lg border border-amber-100">
+            <span class="text-slate-500 line-through">${formatSeat(subStudent.id)} ${subStudent.name}</span>
+            <span class="text-amber-700 font-bold">➔ 改由【${formatSeat(absentStudent.id)} ${absentStudent.name}】執行</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // 確認執行雙向自動交換
+    function confirmMutualSwap() {
+      if (!state.wizard.selectedTarget) return;
+
+      const { sourceDayIdx, sourceTaskIdx } = state.wizard;
+      const { targetDayIdx, targetTaskIdx } = state.wizard.selectedTarget;
+      const reason = document.getElementById("wizardReasonInput").value.trim() || "未到校";
+
+      const sourceDay = state.schedule[sourceDayIdx];
+      const sourceSlot = sourceDay.slots[sourceTaskIdx];
+      const sourceTask = TASKS[sourceTaskIdx];
+
+      const targetDay = state.schedule[targetDayIdx];
+      const targetSlot = targetDay.slots[targetTaskIdx];
+      const targetTask = TASKS[targetTaskIdx];
+
+      // 儲存交換前快照（供撤銷還原使用）
+      const prevSourceSnapshot = JSON.parse(JSON.stringify(sourceSlot));
+      const prevTargetSnapshot = JSON.parse(JSON.stringify(targetSlot));
+
+      const absentName = sourceSlot.currentName;
+      const subName = targetSlot.currentName;
+
+      // 1. 更新今日格子：改由 subName 代打
+      sourceSlot.currentName = subName;
+      sourceSlot.swapBadge = {
+        direction: "in",
+        absentName,
+        subName,
+        targetDateLabel: `${targetDay.label}(${targetDay.day})`,
+        targetTaskShort: targetTask.short,
+        reason
+      };
+
+      // 2. 更新未來格子：改由 absentName 補班
+      targetSlot.currentName = absentName;
+      targetSlot.swapBadge = {
+        direction: "out",
+        absentName,
+        subName,
+        sourceDateLabel: `${sourceDay.label}(${sourceDay.day})`,
+        sourceTaskShort: sourceTask.short,
+        reason
+      };
+
+      // 3. 寫入雙向對調歷史紀錄
+      const now = new Date();
+      const timeStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+      state.swapLogs.push({
+        id: Date.now(),
+        createdAt: timeStr,
+        sourceDayIdx,
+        sourceTaskIdx,
+        sourceDate: sourceDay.date,
+        sourceDateLabel: `${sourceDay.label}(${sourceDay.day})`,
+        sourceTaskShort: sourceTask.short,
+        targetDayIdx,
+        targetTaskIdx,
+        targetDate: targetDay.date,
+        targetDateLabel: `${targetDay.label}(${targetDay.day})`,
+        targetTaskShort: targetTask.short,
+        absentName,
+        subName,
+        reason,
+        prevSourceSnapshot,
+        prevTargetSnapshot,
+        summary: `🔄 互惠對調：${sourceDay.label}(${sourceDay.day})【${sourceTask.short}】原 ${absentName}（${reason}）⇄ ${targetDay.label}(${targetDay.day})【${targetTask.short}】${subName} 雙向交換。`
+      });
+
+      saveStateToStorage();
+      closeModal("swapWizardModal");
+      document.getElementById("logCountBadge").textContent = state.swapLogs.length;
+      renderTodayBoard();
+      showToast(`雙向交換完成！${subName} 今日代打，${absentName} 於 ${targetDay.label} 補班`);
+    }
+
+    // 單筆撤銷雙向對調（精準還原兩個日期格子）
+    function undoSwapLog(logIdx) {
+      const log = state.swapLogs[logIdx];
+      if (!log) return;
+
+      // 檢查是否有後續其他對調疊加在同一格上，若有則提醒先撤銷最新紀錄
+      const isLatestForSource = state.swapLogs.slice(logIdx + 1).some(
+        later => (later.sourceDayIdx === log.sourceDayIdx && later.sourceTaskIdx === log.sourceTaskIdx) ||
+                 (later.targetDayIdx === log.sourceDayIdx && later.targetTaskIdx === log.sourceTaskIdx)
+      );
+      const isLatestForTarget = state.swapLogs.slice(logIdx + 1).some(
+        later => (later.sourceDayIdx === log.targetDayIdx && later.sourceTaskIdx === log.targetTaskIdx) ||
+                 (later.targetDayIdx === log.targetDayIdx && later.targetTaskIdx === log.targetTaskIdx)
+      );
+
+      if (isLatestForSource || isLatestForTarget) {
+        showToast("此班次之後還有更新的對調紀錄，請由最新一筆開始依序撤銷！");
+        return;
+      }
+
+      state.schedule[log.sourceDayIdx].slots[log.sourceTaskIdx] = log.prevSourceSnapshot;
+      state.schedule[log.targetDayIdx].slots[log.targetTaskIdx] = log.prevTargetSnapshot;
+      state.swapLogs.splice(logIdx, 1);
+
+      saveStateToStorage();
+      renderSwapHistoryTable();
+      renderFullScheduleTable();
+      renderTodayBoard();
+      showToast("已撤銷該筆雙向對調，兩日班表皆已還原！");
+    }
+
+    // 重置回初始 57 天班表
+    function openResetModal() {
+      openModal("resetModal");
+    }
+
+    function executeReset() {
+      state.schedule = buildInitialSchedule();
+      state.swapLogs = [];
+      saveStateToStorage();
+      closeModal("resetModal");
+      document.getElementById("logCountBadge").textContent = "0";
+      renderTodayBoard();
+      renderFullScheduleTable();
+      renderSwapHistoryTable();
+      showToast("已重置回初始 57 天班表！");
+    }
+
+    // 匯出最新班表 CSV（含 COUNTIF 統計總數）
+    function exportToCSV() {
+      const rows = [
+        ["日期", "星期", "1.一般", "2.保特瓶、鐵鋁罐、鋁鉑和塑膠", "3.餐盒&廚餘", "4.教室內部清潔(走道、地板、走廊)", "5.教室黑板講台", "6.戶外公共區域(操場籃球場)", "雙向互惠對調備註"]
+      ];
+
+      state.schedule.forEach(day => {
+        const notes = day.slots
+          .filter(s => s.swapBadge !== null)
+          .map(s => {
+            const b = s.swapBadge;
+            return b.direction === "in"
+              ? `${s.currentName}代打(原:${b.absentName}/換至${b.targetDateLabel})`
+              : `${s.currentName}補班(替:${b.absentName}/原${b.sourceDateLabel})`;
+          })
+          .join("；");
+
+        rows.push([
+          day.label,
+          day.day,
+          ...day.slots.map(s => s.currentName),
+          notes
+        ]);
+      });
+
+      // 空兩行附上 39 人輪值次數統計（含 Google 試算表 COUNTIF 公式與即時數值）
+      rows.push([]);
+      rows.push(["座號", "姓名", "最新輪值總次數(即時數值)", "Google試算表COUNTIF公式", "雙向對調參與次數"]);
+      ACTIVE_STUDENTS.forEach((st, idx) => {
+        const rowNum = idx + 61; // 對應試算表列號參考
+        let count = 0;
+        state.schedule.forEach(d => d.slots.forEach(s => { if (s.currentName === st.name) count++; }));
+        const swapTimes = state.swapLogs.filter(l => l.absentName === st.name || l.subName === st.name).length;
+        rows.push([
+          formatSeat(st.id),
+          st.name,
+          count,
+          `=COUNTIF($C$2:$H$58, B${rowNum})`,
+          swapTimes
+        ]);
+      });
+
+      const csvContent = "\uFEFF" + rows.map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `僑資三甲B_打掃輪值與互惠對調表_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast("已成功匯出最新班表 CSV 檔！");
+    }
+
+    // ==================== 七、 通用彈窗與提示工具 ====================
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove("hidden");
+      lucide.createIcons();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add("hidden");
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      document.getElementById("toastMessage").textContent = msg;
+      toast.classList.remove("translate-y-20", "opacity-0");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add("translate-y-20", "opacity-0");
+      }, 3200);
+    }
+
+    // 啟動初始化
+    window.addEventListener("DOMContentLoaded", () => {
+      loadStateFromStorage();
+      state.currentDayIdx = detectInitialDayIndex();
+      document.getElementById("logCountBadge").textContent = state.swapLogs.length;
+      renderTodayBoard();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
