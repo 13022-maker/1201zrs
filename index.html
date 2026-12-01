@@ -78,7 +78,7 @@
             </span>
           </div>
           <p class="text-[11px] text-slate-500 truncate">
-            12/1~2/26 共57天 ‧ 39人輪值（免排：18張發金、37鄭金英）
+            12/1~2/26 共57天 ‧ 39人輪值（班長、副班長各3次；免排：18張發金、37鄭金英）
           </p>
         </div>
       </div>
@@ -227,7 +227,7 @@
         <div class="overflow-x-auto max-h-[540px]">
           <table class="w-full text-left border-collapse text-sm">
             <thead class="sticky top-0 z-20">
-              <tr class="bg-slate-100 border-b border-slate-200 text-slate-700 font-bold text-xs">
+              <tr class="bg-slate-100 border-b border-slate-200 text-slate-700 font-bold text-sm">
                 <th class="py-3.5 px-3 whitespace-nowrap sticky left-0 bg-slate-100 z-30">日期</th>
                 <th class="py-3.5 px-3 whitespace-nowrap">1.一般</th>
                 <th class="py-3.5 px-3 whitespace-nowrap">2.資源回收</th>
@@ -434,7 +434,8 @@ function doPost(e) {
           </div>
           <div class="flex items-center gap-2">
             <span id="swapHistoryTotalTag" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">共 0 筆</span>
-            <button onclick="openModal('resetModal')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition">
+            <button onclick="openResetModal()" id="resetSemesterBtn" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-400 text-xs font-medium transition flex items-center gap-1">
+              <i data-lucide="lock" class="w-3 h-3"></i>
               重置全學期
             </button>
           </div>
@@ -625,10 +626,14 @@ function doPost(e) {
         <i data-lucide="alert-triangle" class="w-5 h-5"></i>
         確認重置回初始班表？
       </h3>
-      <p class="text-xs text-slate-600 leading-relaxed">此動作將清除所有雙向互惠對調紀錄（並同步清空雲端紀錄），還原回最初排定的 57 天班表，確定要執行嗎？</p>
+      <p class="text-xs text-slate-600 leading-relaxed">此動作將清除所有雙向互惠對調紀錄（共 <strong id="resetLogCount" class="text-rose-600">0</strong> 筆，並同步清空雲端紀錄），還原回最初排定的 57 天班表，<strong class="text-rose-600">無法復原</strong>。</p>
+      <div class="space-y-1.5">
+        <label class="block text-xs font-bold text-slate-700">請輸入「<span class="text-rose-600">確認重置</span>」四個字以繼續：</label>
+        <input type="text" id="resetConfirmInput" oninput="onResetConfirmInput()" autocomplete="off" placeholder="確認重置" class="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500" />
+      </div>
       <div class="flex gap-2">
         <button onclick="closeModal('resetModal')" class="flex-1 min-h-[46px] rounded-xl bg-slate-100 text-slate-600 text-sm font-bold">取消</button>
-        <button onclick="executeReset()" class="flex-1 min-h-[46px] rounded-xl bg-rose-600 text-white text-sm font-bold">確認重置</button>
+        <button id="executeResetBtn" onclick="executeReset()" disabled class="flex-1 min-h-[46px] rounded-xl bg-rose-600 disabled:opacity-35 disabled:cursor-not-allowed text-white text-sm font-bold">確認重置</button>
       </div>
     </div>
   </div>
@@ -779,6 +784,25 @@ function doPost(e) {
       }
     };
 
+    // 幹部身分：班長、副班長全學期各排 3 次
+    const ROLE_MAP = { "盤廣光": "班長", "林賢森": "副班長" };
+    const LEADER_DUTY_ROUNDS = [1, 4, 7];
+
+    function getRole(name) {
+      return ROLE_MAP[name] || "";
+    }
+
+    function roleBadge(name, extraClass = "") {
+      const role = getRole(name);
+      if (!role) return "";
+      return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-violet-100 text-violet-700 border border-violet-200 text-[10px] font-bold leading-none shrink-0 ${extraClass}">${role}</span>`;
+    }
+
+    function roleText(name) {
+      const role = getRole(name);
+      return role ? `（${role}）` : "";
+    }
+
     function getStudentByName(name) {
       return ACTIVE_STUDENTS.find(s => s.name === name) || { id: 0, name };
     }
@@ -787,14 +811,29 @@ function doPost(e) {
       return String(id).padStart(2, "0");
     }
 
+    // 產生輪值順序：一般同學每輪都排；班長／副班長只在 LEADER_DUTY_ROUNDS 指定的輪次出現（全學期各 3 次）
+    // 第 0 輪起點仍為 01~06 號，確保 12/1 已公告的值日生不變
+    function buildDutySequence(totalSlots) {
+      const seq = [];
+      let round = 0;
+      while (seq.length < totalSlots && round < 100) {
+        ACTIVE_STUDENTS.forEach(st => {
+          if (ROLE_MAP[st.name] && !LEADER_DUTY_ROUNDS.includes(round)) return;
+          seq.push(st);
+        });
+        round++;
+      }
+      return seq.slice(0, totalSlots);
+    }
+
     // 建立初始 57 天班表
     function buildInitialSchedule() {
       let pointer = 0;
-      const totalStudents = ACTIVE_STUDENTS.length;
+      const sequence = buildDutySequence(SCHOOL_DAYS_META.length * 6);
       return SCHOOL_DAYS_META.map(meta => {
         const slots = [];
         for (let t = 0; t < 6; t++) {
-          const student = ACTIVE_STUDENTS[pointer % totalStudents];
+          const student = sequence[pointer];
           pointer++;
           slots.push({
             initialName: student.name,
@@ -821,6 +860,8 @@ function doPost(e) {
         const sSlot = sDay.slots[log.sourceTaskIdx];
         const tSlot = tDay.slots[log.targetTaskIdx];
         if (!sSlot || !tSlot) return;
+        // 舊版班表留下的對調紀錄若與新班表對不上，略過以免錯置
+        if (sSlot.currentName !== log.absentName || tSlot.currentName !== log.subName) return;
 
         sSlot.currentName = log.subName;
         sSlot.swapBadge = {
@@ -1157,8 +1198,8 @@ function doPost(e) {
           <div class="bg-white rounded-2xl p-4 border ${isSwapped ? "border-amber-300 ring-2 ring-amber-100" : "border-slate-200"} shadow-sm flex flex-col justify-between">
             <div>
               <div class="flex items-center justify-between gap-2 mb-3">
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg ${c.bg} ${c.text} text-xs font-bold">
-                  <i data-lucide="${task.icon}" class="w-3.5 h-3.5 shrink-0"></i>
+                <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl ${c.bg} ${c.text} text-base sm:text-lg font-bold leading-snug">
+                  <i data-lucide="${task.icon}" class="w-5 h-5 shrink-0"></i>
                   <span>${task.title}</span>
                 </span>
                 ${isSwapped ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold shrink-0">⇄ 已對調</span>' : ""}
@@ -1171,7 +1212,7 @@ function doPost(e) {
                 </div>
                 <div>
                   <div class="text-xs text-slate-400 font-medium">${isSwapped ? "實際執行值日生" : "負責同學"}</div>
-                  <div class="text-xl font-bold text-slate-800">${curStudent.name}</div>
+                  <div class="flex items-center gap-1.5 flex-wrap"><span class="text-xl font-bold text-slate-800">${curStudent.name}</span>${roleBadge(curStudent.name)}</div>
                 </div>
               </div>
               ${swapBadgeHtml}
@@ -1221,7 +1262,7 @@ function doPost(e) {
             ? `（原 ${b.absentName}，已與 ${b.targetDateLabel} 互惠對調）`
             : `（替 ${b.absentName} 補做 ${b.sourceDateLabel} 班次）`;
         }
-        lines.push(`${emojiNums[idx]} ${task.short}：${formatSeat(st.id)}號 ${st.name}${note}`);
+        lines.push(`${emojiNums[idx]} ${task.short}：${formatSeat(st.id)}號 ${st.name}${roleText(st.name)}${note}`);
       });
 
       lines.push(`──────────────`);
@@ -1287,7 +1328,7 @@ function doPost(e) {
               : "bg-slate-50 hover:bg-blue-50 text-slate-700 border-slate-200"
           }">
             <span class="opacity-75 font-mono text-[11px]">${formatSeat(s.id)}</span>
-            <span class="truncate">${s.name}</span>
+            <span class="truncate">${s.name}</span>${getRole(s.name) ? `<span class="ml-auto px-1 rounded text-[10px] ${isSelected ? "bg-white/25 text-white" : "bg-violet-100 text-violet-700"}">${getRole(s.name)}</span>` : ""}
           </button>
         `;
       }).join("");
@@ -1342,7 +1383,8 @@ function doPost(e) {
               </div>
               <div>
                 <div class="text-xs text-slate-400">查詢同學</div>
-                <div class="text-xl font-bold text-slate-800">${student.name}</div>
+                <div class="flex items-center gap-1.5 flex-wrap"><span class="text-xl font-bold text-slate-800">${student.name}</span>${roleBadge(student.name)}</div>
+                ${getRole(student.name) ? `<div class="text-[11px] text-violet-700 mt-0.5">幹部減量：全學期排 3 次</div>` : ""}
               </div>
             </div>
             <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3">
@@ -1445,8 +1487,8 @@ function doPost(e) {
               ${slot.swapBadge
                 ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-bold text-xs border border-amber-200">
                     <span>⇄</span><span>${slot.currentName}</span>
-                   </span>`
-                : `<span class="text-slate-700">${slot.currentName}</span>`
+                   </span>${roleBadge(slot.currentName, "ml-1")}`
+                : `<span class="text-slate-700">${slot.currentName}</span>${roleBadge(slot.currentName, "ml-1")}`
               }
             </td>
           `).join("")}
@@ -1480,6 +1522,17 @@ function doPost(e) {
         statusBadge.className = "px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold shrink-0";
         unlockBox.classList.remove("hidden");
         unlockedActions.classList.add("hidden");
+      }
+
+      // 重置按鈕：未解鎖時呈灰色鎖定樣式
+      const resetBtn = document.getElementById("resetSemesterBtn");
+      if (resetBtn) {
+        resetBtn.className = state.isAdmin
+          ? "px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition flex items-center gap-1"
+          : "px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-400 text-xs font-medium transition flex items-center gap-1";
+        resetBtn.innerHTML = state.isAdmin
+          ? '<i data-lucide="rotate-ccw" class="w-3 h-3"></i>重置全學期'
+          : '<i data-lucide="lock" class="w-3 h-3"></i>重置全學期';
       }
 
       renderSwapHistoryTable();
@@ -1550,17 +1603,22 @@ function doPost(e) {
                 <div class="space-y-1 text-xs">
                   <div class="flex flex-wrap items-center gap-1.5">
                     <span class="text-slate-400">${log.createdAt}</span>
-                    <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">請假：${log.absentName} (${log.reason})</span>
-                    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">代打：${log.subName}</span>
+                    <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">請假：${log.absentName}${roleText(log.absentName)} (${log.reason})</span>
+                    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">代打：${log.subName}${roleText(log.subName)}</span>
                   </div>
                   <div class="font-bold text-slate-800">
                     ${log.sourceDateLabel} (${log.sourceTaskShort}) ⇄ ${log.targetDateLabel} (${log.targetTaskShort})
                   </div>
                 </div>
+                ${state.isAdmin ? `
                 <button onclick="undoSwapLog(${realIdx})" class="min-h-[40px] px-3 py-1.5 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-bold flex items-center justify-center gap-1 shrink-0">
                   <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
                   撤銷還原
-                </button>
+                </button>` : `
+                <button onclick="undoSwapLog(${realIdx})" class="min-h-[40px] px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-400 text-xs font-medium flex items-center justify-center gap-1 shrink-0">
+                  <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                  撤銷還原
+                </button>`}
               </div>
             `;
           }).join("")}
@@ -1586,7 +1644,7 @@ function doPost(e) {
       const task = TASKS[sourceTaskIdx];
 
       document.getElementById("wizardSourceInfo").textContent =
-        `${sourceDay.label}(${sourceDay.day}) ‧ ${task.short} ‧ ${formatSeat(absentStudent.id)}號 ${absentStudent.name}`;
+        `${sourceDay.label}(${sourceDay.day}) ‧ ${task.short} ‧ ${formatSeat(absentStudent.id)}號 ${absentStudent.name}${roleText(absentStudent.name)}`;
       document.getElementById("wizardReasonInput").value = "病假";
       document.getElementById("wizardStudentSearch").value = "";
 
@@ -1665,7 +1723,7 @@ function doPost(e) {
       }
 
       select.innerHTML = validStudents.map(st =>
-        `<option value="${st.name}">${formatSeat(st.id)}號 ${st.name}</option>`
+        `<option value="${st.name}">${formatSeat(st.id)}號 ${st.name}${roleText(st.name)}</option>`
       ).join("");
       onWizardStudentChange();
     }
@@ -1737,7 +1795,7 @@ function doPost(e) {
 
       slotSelect.innerHTML = validSlots.map((item, idx) => {
         const st = getStudentByName(item.slot.currentName);
-        return `<option value="${targetDayIdx}|${item.tIdx}" ${idx === 0 ? "selected" : ""}>${formatSeat(st.id)}號 ${st.name}（${TASKS[item.tIdx].short}）</option>`;
+        return `<option value="${targetDayIdx}|${item.tIdx}" ${idx === 0 ? "selected" : ""}>${formatSeat(st.id)}號 ${st.name}${roleText(st.name)}（${TASKS[item.tIdx].short}）</option>`;
       }).join("");
       updateWizardPreview();
     }
@@ -1838,8 +1896,14 @@ function doPost(e) {
     }
 
     async function undoSwapLog(logIdx) {
+      if (!state.isAdmin) {
+        showToast("🔒 請先輸入管理密碼解鎖，才能撤銷對調");
+        document.getElementById("adminPasswordInput").focus();
+        return;
+      }
       const log = state.swapLogs[logIdx];
       if (!log) return;
+      if (!confirm(`確定要撤銷這筆對調嗎？\n${log.sourceDateLabel}(${log.sourceTaskShort}) ⇄ ${log.targetDateLabel}(${log.targetTaskShort})\n${log.absentName} ↔ ${log.subName}`)) return;
 
       const hasLaterConflict = state.swapLogs.slice(logIdx + 1).some(
         later => (later.sourceDayIdx === log.sourceDayIdx && later.sourceTaskIdx === log.sourceTaskIdx) ||
@@ -1863,7 +1927,28 @@ function doPost(e) {
       }
     }
 
+    const RESET_CONFIRM_WORD = "確認重置";
+
+    function openResetModal() {
+      if (!state.isAdmin) {
+        showToast("🔒 請先輸入管理密碼解鎖，才能重置全學期");
+        document.getElementById("adminPasswordInput").focus();
+        return;
+      }
+      document.getElementById("resetConfirmInput").value = "";
+      document.getElementById("executeResetBtn").disabled = true;
+      document.getElementById("resetLogCount").textContent = state.swapLogs.length;
+      openModal("resetModal");
+    }
+
+    function onResetConfirmInput() {
+      const val = document.getElementById("resetConfirmInput").value.trim();
+      document.getElementById("executeResetBtn").disabled = val !== RESET_CONFIRM_WORD;
+    }
+
     async function executeReset() {
+      if (!state.isAdmin) return;
+      if (document.getElementById("resetConfirmInput").value.trim() !== RESET_CONFIRM_WORD) return;
       state.swapLogs = [];
       state.schedule = buildInitialSchedule();
       saveStateToStorage();
