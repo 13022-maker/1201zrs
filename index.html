@@ -788,6 +788,56 @@ function doPost(e) {
     const ROLE_MAP = { "盤廣光": "班長", "林賢森": "副班長" };
     const LEADER_DUTY_ROUNDS = [1, 4, 7];
 
+    // 已公布的固定對調：寫在程式資料裡，全班開啟網頁都看得到，不依賴本機或雲端紀錄
+    const PERMANENT_SWAP_LOGS = [
+      {
+        id: "permanent-2026-12-21-zhou-shan-qi",
+        permanent: true,
+        createdAt: "12/21 10:02",
+        sourceDayIdx: 14,
+        sourceTaskIdx: 0,
+        sourceDate: "2026-12-21",
+        sourceDateLabel: "12/21(一)",
+        sourceTaskShort: "1.一般",
+        targetDayIdx: 15,
+        targetTaskIdx: 0,
+        targetDate: "2026-12-22",
+        targetDateLabel: "12/22(二)",
+        targetTaskShort: "1.一般",
+        absentName: "周善期",
+        subName: "徐肇發",
+        reason: "返鄉",
+        summary: "🔄 互惠對調：12/21(一)【1.一般】原 周善期（返鄉）⇄ 12/22(二)【1.一般】徐肇發 雙向交換。"
+      },
+      {
+        id: "permanent-2026-12-21-lin-zhi-cheng",
+        permanent: true,
+        createdAt: "12/21 10:02",
+        sourceDayIdx: 14,
+        sourceTaskIdx: 1,
+        sourceDate: "2026-12-21",
+        sourceDateLabel: "12/21(一)",
+        sourceTaskShort: "2.資源回收",
+        targetDayIdx: 15,
+        targetTaskIdx: 1,
+        targetDate: "2026-12-22",
+        targetDateLabel: "12/22(二)",
+        targetTaskShort: "2.資源回收",
+        absentName: "林志成",
+        subName: "張秀芳",
+        reason: "返鄉",
+        summary: "🔄 互惠對調：12/21(一)【2.資源回收】原 林志成（返鄉）⇄ 12/22(二)【2.資源回收】張秀芳 雙向交換。"
+      }
+    ];
+
+    function mergePermanentSwapLogs(logs) {
+      const permanentIds = new Set(PERMANENT_SWAP_LOGS.map(log => log.id));
+      return [
+        ...PERMANENT_SWAP_LOGS,
+        ...(logs || []).filter(log => !permanentIds.has(log.id))
+      ];
+    }
+
     function getRole(name) {
       return ROLE_MAP[name] || "";
     }
@@ -853,7 +903,7 @@ function doPost(e) {
     // 依據 swapLogs 陣列從初始班表重播還原出最新班表狀態（確保雲端同步與本機完全一致）
     function rebuildScheduleFromLogs(logs) {
       const fresh = buildInitialSchedule();
-      (logs || []).forEach(log => {
+      mergePermanentSwapLogs(logs).forEach(log => {
         const sDay = fresh[log.sourceDayIdx];
         const tDay = fresh[log.targetDayIdx];
         if (!sDay || !tDay) return;
@@ -891,7 +941,7 @@ function doPost(e) {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          state.swapLogs = parsed.swapLogs || [];
+          state.swapLogs = mergePermanentSwapLogs(parsed.swapLogs || []);
           state.adminPassword = parsed.adminPassword || "1234";
           state.cloudUrl = parsed.cloudUrl || DEFAULT_CLOUD_API_URL;
           state.schedule = rebuildScheduleFromLogs(state.swapLogs);
@@ -900,8 +950,8 @@ function doPost(e) {
       } catch (e) {
         console.error("讀取 localStorage 失敗:", e);
       }
-      state.swapLogs = [];
-      state.schedule = buildInitialSchedule();
+      state.swapLogs = mergePermanentSwapLogs([]);
+      state.schedule = rebuildScheduleFromLogs(state.swapLogs);
     }
 
     function saveStateToStorage() {
@@ -977,7 +1027,7 @@ function doPost(e) {
         const res = await fetch(`${state.cloudUrl}?t=${Date.now()}`);
         const data = await res.json();
         if (data && data.status === "ok" && Array.isArray(data.logs)) {
-          state.swapLogs = data.logs;
+          state.swapLogs = mergePermanentSwapLogs(data.logs);
           state.schedule = rebuildScheduleFromLogs(state.swapLogs);
           state.lastSyncedAt = new Date();
           saveStateToStorage();
@@ -1903,6 +1953,10 @@ function doPost(e) {
       }
       const log = state.swapLogs[logIdx];
       if (!log) return;
+      if (log.permanent) {
+        showToast("這筆是已公布的固定對調，不能在本機撤銷");
+        return;
+      }
       if (!confirm(`確定要撤銷這筆對調嗎？\n${log.sourceDateLabel}(${log.sourceTaskShort}) ⇄ ${log.targetDateLabel}(${log.targetTaskShort})\n${log.absentName} ↔ ${log.subName}`)) return;
 
       const hasLaterConflict = state.swapLogs.slice(logIdx + 1).some(
@@ -1949,8 +2003,8 @@ function doPost(e) {
     async function executeReset() {
       if (!state.isAdmin) return;
       if (document.getElementById("resetConfirmInput").value.trim() !== RESET_CONFIRM_WORD) return;
-      state.swapLogs = [];
-      state.schedule = buildInitialSchedule();
+      state.swapLogs = mergePermanentSwapLogs([]);
+      state.schedule = rebuildScheduleFromLogs(state.swapLogs);
       saveStateToStorage();
       closeModal("resetModal");
       refreshAllViews();
